@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pybind11[global]
+
+      - name: Configure CMake
+        run: |
+          PYBIND_DIR=$(python -c "import pybind11; print(pybind11.get_cmake_dir())")
+          cmake -S . -B build -DBUILD_PYTHON_BINDINGS=ON -Dpybind11_DIR=$PYBIND_DIR -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build C++ engine
+        run: cmake --build build --config Release
+
+      - name: Run tests
+        run: |
+          export PYTHONPATH="${PYTHONPATH}:$(pwd)/build:$(pwd)/build/Release"
+          pytest tests/ -v --tb=short
+
+      - name: Smoke test - module import
+        run: |
+          export PYTHONPATH="${PYTHONPATH}:$(pwd)/build:$(pwd)/build/Release"
+          python -c "import heston_qmc; print('heston_qmc smoke test passed')"
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pybind11[global]
+
+      - name: Configure and Build
+        shell: pwsh
+        run: |
+          $pybind = python -c "import pybind11; print(pybind11.get_cmake_dir())"
+          cmake -S . -B build -DBUILD_PYTHON_BINDINGS=ON -Dpybind11_DIR=$pybind
+          cmake --build build --config Release
+
+      - name: Run tests
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "$(Get-Location)\build;$(Get-Location)\build\Release"
+          pytest tests/ -v --tb=short
