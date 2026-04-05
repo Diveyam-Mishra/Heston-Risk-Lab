@@ -36,8 +36,14 @@ def load_heston_module():
                 sys.path.insert(0, str(path))
         return importlib.import_module("heston_qmc")
 
+_heston_qmc = None
 
-heston_qmc = load_heston_module()
+
+def _get_heston_module():
+    global _heston_qmc
+    if _heston_qmc is None:
+        _heston_qmc = load_heston_module()
+    return _heston_qmc
 
 
 @dataclass
@@ -74,7 +80,8 @@ def load_returns(csv_path: Path) -> np.ndarray:
 
 def make_pricers(stress: StressConfig, seed: int = 42):
     """Construct baseline Heston model and simulation config used by selected pricing engine."""
-    model = heston_qmc.HestonParams()
+    hqmc = _get_heston_module()
+    model = hqmc.HestonParams()
     model.kappa = 2.0
     model.theta = 0.04
     model.sigma = 0.5
@@ -82,7 +89,7 @@ def make_pricers(stress: StressConfig, seed: int = 42):
     model.v0 = 0.04
     model.rate = 0.01
 
-    cfg = heston_qmc.SimulationConfig()
+    cfg = hqmc.SimulationConfig()
     cfg.num_paths = stress.num_paths
     cfg.num_steps = stress.num_steps
     cfg.num_batches = stress.num_batches
@@ -184,7 +191,8 @@ def _compute_greeks_from_surface(surface: pd.DataFrame) -> pd.DataFrame:
 def stress_surface(returns: Iterable[float], tag: str, out_dir: Path, stress: StressConfig) -> pd.DataFrame:
     """Generate stressed price/Greeks surface and instability summaries for one regime."""
     model, cfg = make_pricers(stress, seed=42)
-    option = heston_qmc.OptionParams()
+    hqmc = _get_heston_module()
+    option = hqmc.OptionParams()
     option.strike = stress.strike
     option.is_call = True
 
@@ -262,7 +270,7 @@ def stress_surface(returns: Iterable[float], tag: str, out_dir: Path, stress: St
 
                 for v_mult in stress.volume_grid:
                     check_time_budget()
-                    stressed_model = heston_qmc.HestonParams()
+                    stressed_model = hqmc.HestonParams()
                     stressed_model.kappa = model.kappa
                     stressed_model.theta = model.theta * v_mult
                     stressed_model.sigma = model.sigma * np.sqrt(v_mult)
@@ -271,10 +279,10 @@ def stress_surface(returns: Iterable[float], tag: str, out_dir: Path, stress: St
                     stressed_model.rate = model.rate
 
                     if stress.pricing_engine == "cos":
-                        px = float(heston_qmc.price_option_cos(option, stressed_model, 160))
+                        px = float(hqmc.price_option_cos(option, stressed_model, 160))
                         se = float("nan")
                     else:
-                        price = heston_qmc.price_option_qmc(option, stressed_model, cfg)
+                        price = hqmc.price_option_qmc(option, stressed_model, cfg)
                         px = float(price.price)
                         se = float(price.std_error)
 

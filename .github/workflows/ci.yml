@@ -38,12 +38,12 @@ jobs:
 
       - name: Run tests
         run: |
-          export PYTHONPATH="${PYTHONPATH}:$(pwd)/build:$(pwd)/build/Release"
+          export PYTHONPATH="$(pwd):$(pwd)/build:$(pwd)/build/Release"
           pytest tests/ -v --tb=short
 
       - name: Smoke test - module import
         run: |
-          export PYTHONPATH="${PYTHONPATH}:$(pwd)/build:$(pwd)/build/Release"
+          export PYTHONPATH="$(pwd):$(pwd)/build:$(pwd)/build/Release"
           python -c "import heston_qmc; print('heston_qmc smoke test passed')"
 
   build-windows:
@@ -72,5 +72,5 @@ jobs:
       - name: Run tests
         shell: pwsh
         run: |
-          $env:PYTHONPATH = "$(Get-Location)\build;$(Get-Location)\build\Release"
+          $env:PYTHONPATH = "$(Get-Location);$(Get-Location)\build;$(Get-Location)\build\Release"
           pytest tests/ -v --tb=short
